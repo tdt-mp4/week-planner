@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Week Planner">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)">
+<title>Week Planner</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8; --surface: #fff; --text: #18202b; --muted: #566171; --line: #d9dee6;
+  --shift: #1f5fbf; --shift-bg: #e6eefb;
+  --work: #8a5a00; --work-bg: #fdf1d3;
+  --red: #b3261e; --red-bg: #fde7e5;
+  --amber: #8f4300; --amber-bg: #ffe5cc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161c; --surface: #1b212a; --text: #e9edf3; --muted: #a2adbc; --line: #323b48;
+    --shift: #8db8ff; --shift-bg: #1b2f4e;
+    --work: #f2c75c; --work-bg: #3a2f12;
+    --red: #ffb1a9; --red-bg: #561d19;
+    --amber: #ffbd85; --amber-bg: #55300f;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
+:focus-visible { outline: 3px solid var(--shift); outline-offset: 2px; }
+button.primary { background: var(--shift); border-color: var(--shift); color: var(--bg); font-weight: 650; }
+button.danger { color: var(--red); }
+
+header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
+.bar { display: flex; align-items: center; gap: 8px; max-width: 1400px; margin: auto; }
+h1 { font-size: 1.2rem; margin: 0; flex: 1; line-height: 1.2; }
+#summary { margin: 6px auto 0; max-width: 1400px; color: var(--muted); font-size: .9rem; }
+.bar .square { width: 44px; padding: 0; font-size: 1.3rem; }
+.bar .primary { display: none; }
+
+main { max-width: 1400px; margin: auto; padding: 0 16px calc(96px + env(safe-area-inset-bottom)); }
+.notice { margin: 12px 0; padding: 12px; border-radius: 10px; background: var(--red-bg); color: var(--red); }
+#empty { margin: 16px 0 4px; color: var(--muted); }
+.day { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.day h2 { margin: 0; font-size: .85rem; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.25; }
+.day h2 b { display: block; font-size: 1.35rem; color: var(--text); font-weight: 650; line-height: 1.6; margin-top: 2px; }
+.day.today h2 b { width: 40px; margin: 2px auto 0; border-radius: 10px; background: var(--text); color: var(--bg); }
+.items { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.none { color: var(--muted); margin: 0; padding: 10px 0; font-size: .9rem; }
+.item { display: block; width: 100%; min-height: 48px; height: auto; text-align: left; padding: 10px 12px; border: 0; }
+.item.shift { background: var(--shift-bg); }
+.item.work { background: var(--work-bg); }
+.item span { display: block; overflow-wrap: anywhere; }
+.kind { font-size: .82rem; font-weight: 650; }
+.shift .kind { color: var(--shift); } .work .kind { color: var(--work); }
+.name { font-weight: 600; }
+.done .name { text-decoration: line-through; font-weight: 400; }
+.item .warn { margin-top: 8px; padding: 6px 8px; border-radius: 6px; font-size: .88rem; font-weight: 600; }
+.warn.red { background: var(--red-bg); color: var(--red); }
+.warn.amber { background: var(--amber-bg); color: var(--amber); }
+.backup { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 24px 0; }
+.backup p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: .9rem; }
+
+.addbar { position: fixed; inset: auto 0 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+.addbar button { width: 100%; min-height: 50px; }
+#toast { position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); margin: auto; max-width: 420px; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--text); color: var(--bg); }
+#toast button { background: transparent; border-color: currentColor; }
+
+dialog { width: 100%; max-width: 520px; max-height: 92dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 18px 18px 0 0; background: var(--surface); color: var(--text); overflow: auto; overscroll-behavior: contain; }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+form { padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 14px; }
+form h2 { margin: 0; font-size: 1.2rem; }
+label.field { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; min-width: 0; }
+.field input, .field select { width: 100%; min-width: 0; min-height: 46px; padding: 8px 10px; font-size: 16px; font-weight: 400; border: 1px solid var(--muted); border-radius: 10px; background: var(--bg); }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.group { display: grid; gap: 14px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg legend { font-size: .9rem; font-weight: 600; padding: 0 0 4px; }
+.seg label, .check { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.seg label:has(:checked) { border-color: var(--shift); background: var(--shift-bg); font-weight: 600; }
+.seg input, .check input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--shift); }
+.hint { margin: 0; font-size: .88rem; color: var(--muted); }
+#error { margin: 0; color: var(--red); font-weight: 600; }
+.actions { display: flex; gap: 8px; }
+.actions .primary { flex: 1; }
+
+@media (min-width: 900px) {
+  .bar .primary { display: block; } .addbar { display: none; }
+  #toast { bottom: 24px; }
+  main { padding-bottom: 24px; }
+  #week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+  .day { display: block; padding: 12px 8px; border: 0; min-height: 420px; }
+  .day + .day { border-left: 1px solid var(--line); }
+  .day h2 { margin-bottom: 12px; }
+  .none { text-align: center; }
+  dialog { margin: auto; border-radius: 18px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1 id="range" aria-live="polite"></h1>
+    <button id="today">Today</button>
+    <button id="prev" class="square" aria-label="Previous week">‹</button>
+    <button id="next" class="square" aria-label="Next week">›</button>
+    <button class="primary add">Add item</button>
+  </div>
+  <p id="summary"></p>
+</header>
+
+<main>
+  <p id="problem" class="notice" role="alert" hidden></p>
+  <p id="empty" hidden>Nothing saved yet. Start with your shifts and choose a repeat for the ones that follow a pattern, then add assignments.</p>
+  <div id="week"></div>
+  <section class="backup" aria-label="Backup">
+    <p>Everything is saved only in this browser. Export a backup now and then so clearing browser data can't erase it.</p>
+    <button id="export">Export backup</button>
+    <button id="import">Import backup</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </section>
+</main>
+
+<div class="addbar"><button class="primary add">Add item</button></div>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+
+<dialog id="dialog" aria-labelledby="formtitle">
+  <form id="form" novalidate>
+    <h2 id="formtitle"></h2>
+    <fieldset class="seg" id="typeseg"><legend>Type</legend>
+      <label><input type="radio" name="type" value="shift">Shift</label>
+      <label><input type="radio" name="type" value="assignment">Assignment</label>
+    </fieldset>
+    <fieldset class="seg" id="scopeseg"><legend>Change</legend>
+      <label><input type="radio" name="scope" value="one"><span id="onelabel"></span></label>
+      <label><input type="radio" name="scope" value="all">All repeats</label>
+    </fieldset>
+    <label class="field"><span id="titlelabel"></span><input name="title" maxlength="120" autocomplete="off"></label>
+    <fieldset class="group" id="workfields">
+      <label class="field">Course<input name="course" maxlength="60" autocomplete="off" list="courses"></label>
+      <datalist id="courses"></datalist>
+    </fieldset>
+    <label class="field"><span id="datelabel"></span><input name="date" type="date"></label>
+    <label class="field" id="duefield">Due time<input name="time" type="time"></label>
+    <fieldset class="group" id="shiftfields">
+      <div class="two">
+        <label class="field">Starts<input name="start" type="time"></label>
+        <label class="field">Ends<input name="end" type="time"></label>
+      </div>
+      <p class="hint" id="overnight" hidden>This shift ends the next day.</p>
+      <div class="group" id="repeatfields" style="display:grid;gap:14px">
+        <label class="field">Repeats
+          <select name="repeat"><option value="none">Does not repeat</option><option value="weekly">Every week</option><option value="biweekly">Every other week</option></select>
+        </label>
+        <label class="field" id="untilfield">Last date (optional)<input name="until" type="date"></label>
+        <label class="check" id="resetfield"><input name="restore" type="checkbox"><span></span></label>
+      </div>
+    </fieldset>
+    <label class="check" id="donefield"><input name="done" type="checkbox">Done</label>
+    <p id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="danger" id="delete">Delete</button>
+      <button type="button" id="cancel">Cancel</button>
+      <button class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+const KEY = 'week-planner-v1';
+const HOUR = 3600000;
+const $ = id => document.getElementById(id);
+const form = $('form'), f = form.elements;
+
+/* ---------- Dates. Calendar days are 'YYYY-MM-DD' strings; day numbers avoid DST errors. ---------- */
+const pad = n => String(n).padStart(2, '0');
+const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const dayStr = n => new Date(n * 86400000).toISOString().slice(0, 10);
+const weekday = n => (((n + 4) % 7) + 7) % 7;            // 0 = Sunday
+const fmt = (n, opts) => new Date(n * 86400000).toLocaleDateString('en-US', { timeZone: 'UTC', ...opts });
+const today = () => { const d = new Date(); return dayNum(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`); };
+const at = (n, time) => { const [y, m, d] = dayStr(n).split('-').map(Number), [h, min] = time.split(':').map(Number); return new Date(y, m - 1, d, h, min).getTime(); };
+const isDate = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(dayNum(s)) && dayStr(dayNum(s)) === s;
+const isTime = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+/* ---------- Storage ---------- */
+let items = [], canSave = true;
+
+// Returns a clean copy of an item, or null if it is not usable.
+function clean(x) {
+  if (!x || typeof x !== 'object' || !isDate(x.date)) return null;
+  const base = { id: String(x.id || newId()), type: x.type, title: String(x.title || '').slice(0, 120), date: x.date };
+  if (x.type === 'assignment') {
+    if (!isTime(x.time) || !base.title) return null;
+    return { ...base, course: String(x.course || '').slice(0, 60), time: x.time, done: !!x.done };
+  }
+  if (x.type !== 'shift' || !isTime(x.start) || !isTime(x.end) || x.start === x.end) return null;
+  const exceptions = {};
+  for (const [k, v] of Object.entries(x.exceptions || {})) {
+    if (!isDate(k)) continue;
+    if (v === null) exceptions[k] = null;
+    else if (isDate(v.date) && isTime(v.start) && isTime(v.end) && v.start !== v.end)
+      exceptions[k] = { title: String(v.title || '').slice(0, 120), date: v.date, start: v.start, end: v.end };
+  }
+  return { ...base, start: x.start, end: x.end, repeat: ['weekly', 'biweekly'].includes(x.repeat) ? x.repeat : 'none',
+    until: isDate(x.until) ? x.until : '', exceptions };
+}
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function problem(text) { $('problem').textContent = text; $('problem').hidden = !text; }
+
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    const list = raw ? JSON.parse(raw).items : [];
+    const good = list.map(clean).filter(Boolean);
+    if (good.length !== list.length) throw new Error('bad items');
+    items = good;
+  } catch (e) {
+    canSave = false;
+    problem(raw === null ? 'This browser is blocking saved data, so changes will be lost. Check private browsing or site data settings.'
+      : 'Your saved data could not be read. It has been left untouched, and changes will not be saved. Import a backup to replace it.');
+  }
+}
+function commit(next) {
+  if (canSave) {
+    try { localStorage.setItem(KEY, JSON.stringify({ version: 1, items: next })); }
+    catch (e) { problem('That change was not saved because browser storage is full or blocked.'); return false; }
+  }
+  items = next; render(); return true;
+}
+
+/* ---------- Shifts and warnings ---------- */
+function occursOn(s, n) {
+  const gap = n - dayNum(s.date);
+  if (gap === 0) return true;
+  if (gap < 0 || s.repeat === 'none' || (s.until && n > dayNum(s.until))) return false;
+  return gap % (s.repeat === 'weekly' ? 7 : 14) === 0;
+}
+// Every shift starting on day numbers from..to, with single-date changes applied.
+function shiftsBetween(from, to) {
+  const out = [];
+  const push = (s, key, v) => {
+    const n = dayNum(v.date);
+    if (n < from || n > to) return;
+    const start = at(n, v.start), end = at(n + (v.end < v.start ? 1 : 0), v.end);
+    out.push({ item: s, key, day: n, title: v.title, startText: v.start, endText: v.end, start, end });
+  };
+  for (const s of items) {
+    if (s.type !== 'shift') continue;
+    for (let n = from; n <= to; n++) {
+      const key = dayStr(n);
+      if (occursOn(s, n) && !(key in s.exceptions)) push(s, key, { ...s, date: key });
+    }
+    for (const [key, v] of Object.entries(s.exceptions)) if (v && occursOn(s, dayNum(key))) push(s, key, v);
+  }
+  return out;
+}
+function duration(ms) {
+  const min = Math.round(ms / 60000), h = Math.floor(min / 60), m = min % 60;
+  return [h && `${h} hr`, m && `${m} min`].filter(Boolean).join(' ') || '0 min';
+}
+function warningFor(a) {
+  if (a.done) return null;
+  const n = dayNum(a.date), due = at(n, a.time);
+  let best = null;
+  for (const s of shiftsBetween(n - 3, n + 2)) {
+    const name = fmt(s.day, { weekday: 'long' });
+    if (due >= s.start && due <= s.end) return { level: 'red', text: `Due during your ${name} shift` };
+    const before = due < s.start, gap = before ? s.start - due : due - s.end;
+    if (gap <= 24 * HOUR && (!best || gap < best.gap))
+      best = { level: 'amber', gap, text: before ? `Due ${duration(gap)} before your ${name} shift starts` : `Due ${duration(gap)} after your ${name} shift ends` };
+  }
+  return best;
+}
+
+/* ---------- Week view ---------- */
+let weekStart = today() - weekday(today());
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+function render() {
+  const a = weekStart, b = weekStart + 6, now = today();
+  const sameMonth = dayStr(a).slice(0, 7) === dayStr(b).slice(0, 7);
+  $('range').textContent = `${fmt(a, { month: 'short', day: 'numeric' })} – ${fmt(b, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${dayStr(b).slice(0, 4)}`;
+  const shifts = shiftsBetween(a, b);
+  const work = items.filter(i => i.type === 'assignment' && dayNum(i.date) >= a && dayNum(i.date) <= b)
+    .map(i => ({ item: i, day: dayNum(i.date), start: at(dayNum(i.date), i.time), warn: warningFor(i) }));
+  const open = work.filter(w => !w.item.done).length, flagged = work.filter(w => w.warn).length;
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  $('summary').textContent = `${count(shifts.length, 'shift')}, ${count(open, 'assignment')} to do` + (flagged ? `, ${flagged} near a shift` : '');
+  $('empty').hidden = items.length > 0;
+
+  $('week').replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+    const n = a + i, day = el('section', 'day' + (n === now ? ' today' : ''));
+    const h = el('h2', '', fmt(n, { weekday: 'short' }));
+    h.append(el('b', '', String(Number(dayStr(n).slice(8)))));
+    h.setAttribute('aria-label', fmt(n, { weekday: 'long', month: 'long', day: 'numeric' }) + (n === now ? ', today' : ''));
+    const list = el('div', 'items');
+    const entries = [...shifts, ...work].filter(x => x.day === n).sort((x, y) => x.start - y.start);
+    if (!entries.length) list.append(el('p', 'none', 'Nothing scheduled'));
+    for (const x of entries) {
+      const s = x.item.type === 'shift';
+      const btn = el('button', `item ${s ? 'shift' : 'work'}${x.item.done ? ' done' : ''}`);
+      btn.append(el('span', 'kind', s ? `Shift ${x.startText}–${x.endText}${x.endText < x.startText ? ' next day' : ''}` : x.item.done ? 'Assignment, done' : `Assignment due ${x.item.time}`));
+      if (s ? x.title : true) btn.append(el('span', 'name', s ? x.title : x.item.title));
+      if (!s && x.item.course) btn.append(el('span', 'course', x.item.course));
+      if (x.warn) btn.append(el('span', `warn ${x.warn.level}`, x.warn.text));
+      btn.onclick = () => openForm(x);
+      list.append(btn);
+    }
+    day.append(h, list);
+    return day;
+  }));
+}
+
+/* ---------- Form ---------- */
+let editing = null;   // the entry being edited, or null when adding
+const repeats = () => editing && editing.item.type === 'shift' && editing.item.repeat !== 'none';
+const oneOnly = () => repeats() && f.scope.value === 'one';
+
+function openForm(entry) {
+  editing = entry;
+  form.reset(); showError('');
+  const now = today(), inView = now >= weekStart && now <= weekStart + 6;
+  $('courses').replaceChildren(...[...new Set(items.map(i => i.course).filter(Boolean))].map(c => { const o = el('option'); o.value = c; return o; }));
+  if (entry) {
+    f.type.value = entry.item.type;
+    f.scope.value = 'one';
+    $('onelabel').textContent = `Only ${fmt(entry.day, { month: 'short', day: 'numeric' })}`;
+    fill();
+  } else {
+    const last = items.filter(i => i.type === 'shift').pop();
+    f.type.value = 'shift';
+    f.date.value = dayStr(inView ? now : weekStart);
+    f.start.value = last ? last.start : '08:00';
+    f.end.value = last ? last.end : '16:00';
+    f.time.value = '23:59';
+  }
+  sync();
+  $('dialog').showModal();
+  $('dialog').scrollTop = 0;
+}
+function fill() {
+  const i = editing.item;
+  if (i.type === 'assignment') {
+    for (const k of ['title', 'course', 'date', 'time']) f[k].value = i[k];
+    f.done.checked = i.done;
+  } else {
+    const v = oneOnly() ? { title: editing.title, date: dayStr(editing.day), start: editing.startText, end: editing.endText } : i;
+    for (const k of ['title', 'date', 'start', 'end']) f[k].value = v[k];
+    f.repeat.value = i.repeat; f.until.value = i.until; f.restore.checked = false;
+  }
+}
+function sync() {
+  const shift = f.type.value === 'shift', one = oneOnly();
+  $('formtitle').textContent = `${editing ? 'Edit' : 'Add'} ${shift ? 'shift' : 'assignment'}`;
+  $('typeseg').hidden = !!editing;
+  $('scopeseg').hidden = !repeats();
+  $('titlelabel').textContent = shift ? 'Label (optional)' : 'Assignment';
+  $('workfields').hidden = $('duefield').hidden = $('donefield').hidden = shift;
+  $('shiftfields').hidden = !shift;
+  $('repeatfields').style.display = one ? 'none' : 'grid';
+  $('datelabel').textContent = !shift ? 'Due date' : !one && f.repeat.value !== 'none' ? 'First date' : 'Date';
+  $('untilfield').hidden = f.repeat.value === 'none';
+  $('overnight').hidden = !(f.start.value && f.end.value && f.end.value < f.start.value);
+  const changed = repeats() ? Object.keys(editing.item.exceptions).filter(k => occursOn(editing.item, dayNum(k))).length : 0;
+  $('resetfield').hidden = !changed;
+  $('resetfield').querySelector('span').textContent = `Undo ${changed} single-date change${changed === 1 ? '' : 's'} in this series`;
+  $('delete').hidden = !editing;
+  $('delete').textContent = !repeats() ? 'Delete' : one ? 'Delete this one' : 'Delete all';
+}
+function showError(text) { $('error').textContent = text; $('error').hidden = !text; }
+
+form.addEventListener('input', e => { if (e.target.name === 'scope') fill(); sync(); });
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const shift = f.type.value === 'shift', title = f.title.value.trim();
+  if (!shift && !title) { showError('Enter the assignment name.'); return f.title.focus(); }
+  if (!isDate(f.date.value)) { showError('Choose a date.'); return f.date.focus(); }
+  if (shift && (!isTime(f.start.value) || !isTime(f.end.value))) { showError('Enter a start and end time.'); return f.start.focus(); }
+  if (shift && f.start.value === f.end.value) { showError('Start and end times must be different.'); return f.end.focus(); }
+  if (!shift && !isTime(f.time.value)) { showError('Enter the due time.'); return f.time.focus(); }
+  if (shift && !oneOnly() && f.repeat.value !== 'none' && f.until.value && f.until.value < f.date.value) { showError('The last date must be after the first date.'); return f.until.focus(); }
+
+  let next;
+  if (oneOnly()) {
+    const v = { title, date: f.date.value, start: f.start.value, end: f.end.value };
+    next = items.map(i => i.id === editing.item.id ? { ...i, exceptions: { ...i.exceptions, [editing.key]: v } } : i);
+  } else {
+    const old = editing && editing.item;
+    const item = clean({ id: old ? old.id : newId(), type: f.type.value, title, date: f.date.value,
+      course: f.course.value.trim(), time: f.time.value, done: f.done.checked,
+      start: f.start.value, end: f.end.value, repeat: f.repeat.value,
+      until: f.repeat.value === 'none' ? '' : f.until.value,
+      exceptions: old && !f.restore.checked && f.repeat.value !== 'none' ? old.exceptions : {} });
+    next = old ? items.map(i => i.id === old.id ? item : i) : [...items, item];
+  }
+  const n = dayNum(f.date.value);
+  if (!repeats() || oneOnly()) weekStart = n - weekday(n);
+  $('dialog').close();
+  if (commit(next)) toast('Saved');
+});
+$('delete').onclick = () => {
+  const before = items, id = editing.item.id;
+  const next = oneOnly() ? items.map(i => i.id === id ? { ...i, exceptions: { ...i.exceptions, [editing.key]: null } } : i) : items.filter(i => i.id !== id);
+  $('dialog').close();
+  if (commit(next)) toast('Deleted', () => commit(before));
+};
+$('cancel').onclick = () => $('dialog').close();
+document.querySelectorAll('.add').forEach(b => b.onclick = () => openForm(null));
+
+let toastTimer;
+function toast(text, undo) {
+  const t = $('toast'), b = t.querySelector('button');
+  t.querySelector('span').textContent = text;
+  b.hidden = !undo; b.onclick = () => { t.hidden = true; undo(); };
+  t.style.paddingBlock = undo ? '' : '14px';
+  t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, undo ? 8000 : 2000);
+}
+
+/* ---------- Navigation and backup ---------- */
+$('prev').onclick = () => { weekStart -= 7; render(); };
+$('next').onclick = () => { weekStart += 7; render(); };
+$('today').onclick = () => { weekStart = today() - weekday(today()); render(); };
+
+$('export').onclick = async () => {
+  const name = `week-planner-${dayStr(today())}.json`;
+  const file = new File([JSON.stringify({ version: 1, items }, null, 2)], name, { type: 'application/json' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = el('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$('import').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0]; if (!file) return;
+  let next;
+  try { next = JSON.parse(await file.text()).items.map(clean); if (next.includes(null)) throw 0; }
+  catch (e) { $('file').value = ''; return alert('That file is not a valid Week Planner backup. Nothing was changed.'); }
+  $('file').value = '';
+  if (!confirm(`Replace the ${items.length} saved item(s) here with ${next.length} from this backup?`)) return;
+  canSave = true;
+  if (commit(next)) { problem(''); toast('Backup imported'); }
+};
+
+// Keep other open tabs current, and move "today" along when the app is reopened.
+addEventListener('storage', e => { if (e.key === KEY) { $('dialog').close(); load(); render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+load(); render();
+</script>
+</body>
+</html>
